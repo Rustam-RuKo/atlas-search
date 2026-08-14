@@ -1,0 +1,2 @@
+"""AtlasSearch test suite."""
+

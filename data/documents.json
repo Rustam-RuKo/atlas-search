@@ -1,0 +1,123 @@
+[
+  {
+    "id": 1,
+    "university": "Zhejiang University",
+    "program": "Computer Science",
+    "description": "Study algorithms, software engineering, artificial intelligence, machine learning, data structures, systems and programming.",
+    "city": "Hangzhou",
+    "language": "English",
+    "degree": "Bachelor",
+    "tuition_usd": 6000,
+    "scholarship_available": true,
+    "university_type": "Public"
+  },
+  {
+    "id": 2,
+    "university": "Duke Kunshan University",
+    "program": "Data Science",
+    "description": "An interdisciplinary program covering computer science, statistics, machine learning, artificial intelligence and applied mathematics.",
+    "city": "Suzhou",
+    "language": "English",
+    "degree": "Bachelor",
+    "tuition_usd": 35000,
+    "scholarship_available": true,
+    "university_type": "Joint Venture"
+  },
+  {
+    "id": 3,
+    "university": "ShanghaiTech University",
+    "program": "Biomedical Engineering",
+    "description": "Biomedical technology, biotechnology, molecular biology, bioinformatics, chemistry and laboratory research.",
+    "city": "Shanghai",
+    "language": "English",
+    "degree": "Bachelor",
+    "tuition_usd": 7000,
+    "scholarship_available": true,
+    "university_type": "Public"
+  },
+  {
+    "id": 4,
+    "university": "University of Nottingham Ningbo China",
+    "program": "International Business",
+    "description": "Business, economics, finance, management, marketing and analytics in an international environment.",
+    "city": "Ningbo",
+    "language": "English",
+    "degree": "Bachelor",
+    "tuition_usd": 16000,
+    "scholarship_available": true,
+    "university_type": "Joint Venture"
+  },
+  {
+    "id": 5,
+    "university": "Shanghai University",
+    "program": "Robotics Engineering",
+    "description": "Robotics, computer engineering, electronics, artificial intelligence, machine learning, programming and systems.",
+    "city": "Shanghai",
+    "language": "English",
+    "degree": "Bachelor",
+    "tuition_usd": 6500,
+    "scholarship_available": false,
+    "university_type": "Public"
+  },
+  {
+    "id": 6,
+    "university": "Hangzhou Research Institute",
+    "program": "Molecular Bioscience",
+    "description": "Molecular biology, genetics, biochemistry, biotechnology, bioinformatics, chemistry and health research.",
+    "city": "Hangzhou",
+    "language": "English",
+    "degree": "Bachelor",
+    "tuition_usd": 5500,
+    "scholarship_available": true,
+    "university_type": "Public"
+  },
+  {
+    "id": 7,
+    "university": "Suzhou Institute of Technology",
+    "program": "Software Engineering",
+    "description": "Computer science, algorithms, programming, data structures, databases, networks, cloud systems and web development.",
+    "city": "Suzhou",
+    "language": "English",
+    "degree": "Bachelor",
+    "tuition_usd": 5000,
+    "scholarship_available": false,
+    "university_type": "Public"
+  },
+  {
+    "id": 8,
+    "university": "Ningbo Engineering University",
+    "program": "Electrical Engineering",
+    "description": "Electrical systems, electronics, robotics, physics, energy and technology.",
+    "city": "Ningbo",
+    "language": "Chinese",
+    "degree": "Bachelor",
+    "tuition_usd": 4500,
+    "scholarship_available": true,
+    "university_type": "Public"
+  },
+  {
+    "id": 9,
+    "university": "Shanghai School of Economics",
+    "program": "Economics and Finance",
+    "description": "Economics, finance, business, econometrics, statistics, analytics and management.",
+    "city": "Shanghai",
+    "language": "English",
+    "degree": "Bachelor",
+    "tuition_usd": 8000,
+    "scholarship_available": false,
+    "university_type": "Private"
+  },
+  {
+    "id": 10,
+    "university": "Suzhou Biomedical Research Institute",
+    "program": "Bioinformatics",
+    "description": "Biomedical engineering, molecular biology, neuroscience, biotechnology, medicine and health research.",
+    "city": "Suzhou",
+    "language": "English",
+    "degree": "Master",
+    "tuition_usd": 9000,
+    "scholarship_available": true,
+    "university_type": "Research Institute"
+  }
+]
+
