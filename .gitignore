@@ -10,3 +10,6 @@ build/
 .env
 .DS_Store
 data/index-snapshot.json
+data/public/*.jsonl
+data/public/*.part
+data/public/*.batches/

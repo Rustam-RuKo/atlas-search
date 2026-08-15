@@ -34,7 +34,7 @@ def levenshtein_distance(left: str, right: str) -> int:
 @dataclass(slots=True)
 class _BKNode:
     term: str
-    children: dict[int, "_BKNode"] = field(default_factory=dict)
+    children: dict[int, _BKNode] = field(default_factory=dict)
 
 
 class BKTree:
@@ -80,21 +80,57 @@ class BKTree:
 class SpellingCorrector:
     """Choose the closest known term, preferring frequent terms on ties."""
 
-    def __init__(self, term_frequencies: Mapping[str, int] | None = None) -> None:
+    def __init__(
+        self,
+        term_frequencies: Mapping[str, int] | None = None,
+        *,
+        max_tree_terms: int = 50_000,
+    ) -> None:
+        if max_tree_terms < 1:
+            raise ValueError("max_tree_terms must be positive")
+        self.max_tree_terms = max_tree_terms
         self.term_frequencies = dict(term_frequencies or {})
-        self.tree = BKTree(sorted(self.term_frequencies))
+        self.tree_terms: set[str] = set()
+        self.tree = BKTree()
+        self._rebuild_tree()
+
+    def _rebuild_tree(self) -> None:
+        ranked = sorted(
+            self.term_frequencies,
+            key=lambda term: (-self.term_frequencies[term], term),
+        )[: self.max_tree_terms]
+        self.tree_terms = set(ranked)
+        self.tree = BKTree(ranked)
 
     def update(self, term_frequencies: Mapping[str, int]) -> None:
         self.term_frequencies = dict(term_frequencies)
-        self.tree = BKTree(sorted(self.term_frequencies))
+        self._rebuild_tree()
+
+    def add_terms(self, term_frequencies: Mapping[str, int]) -> None:
+        for term, frequency in term_frequencies.items():
+            if frequency <= 0:
+                continue
+            if term not in self.term_frequencies and len(self.tree_terms) < self.max_tree_terms:
+                self.tree.add(term)
+                self.tree_terms.add(term)
+            self.term_frequencies[term] = self.term_frequencies.get(term, 0) + frequency
+
+    def remove_terms(self, term_frequencies: Mapping[str, int]) -> None:
+        for term, frequency in term_frequencies.items():
+            remaining = self.term_frequencies.get(term, 0) - frequency
+            if remaining > 0:
+                self.term_frequencies[term] = remaining
+            else:
+                self.term_frequencies.pop(term, None)
 
     def suggest_word(self, word: str, max_distance: int = 2) -> str | None:
         if word in self.term_frequencies:
             return word
 
         candidates = [
-            (distance, -self.term_frequencies[candidate], candidate)
+            (distance, -frequency, candidate)
             for distance, candidate in self.tree.search(word, max_distance)
+            if (frequency := self.term_frequencies.get(candidate, 0)) > 0
         ]
 
         if not candidates:

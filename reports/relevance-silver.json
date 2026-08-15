@@ -1,0 +1,27 @@
+{
+  "documents": 60000,
+  "assessors": [
+    "automatic-title-heuristic-not-human"
+  ],
+  "training_queries": 23,
+  "held_out_queries": 88,
+  "training_examples": 239,
+  "bm25": {
+    "queries": 88,
+    "precision_at_10": 0.48636363636363633,
+    "mrr": 0.8009469696969697,
+    "ndcg_at_10": 0.7561754891103519
+  },
+  "vector": {
+    "queries": 88,
+    "precision_at_10": 0.07386363636363637,
+    "mrr": 0.2833603896103896,
+    "ndcg_at_10": 0.1830213286698638
+  },
+  "hybrid": {
+    "queries": 88,
+    "precision_at_10": 0.48068181818181815,
+    "mrr": 0.80239898989899,
+    "ndcg_at_10": 0.7613167129472168
+  }
+}

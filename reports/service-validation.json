@@ -1,0 +1,62 @@
+{
+  "measured_at": "2026-08-15T18:19:25+08:00",
+  "deployment": {
+    "search_nodes": 2,
+    "documents_per_node": 30005,
+    "total_documents": 60010,
+    "source_revision_before_crud_probe": 33
+  },
+  "docker_memory": {
+    "gateway_mib": 76.03,
+    "search_node_0_mib": 1062.91,
+    "search_node_1_mib": 1213.44,
+    "postgres_mib": 89.9,
+    "redis_mib": 9.289,
+    "prometheus_mib": 24.62,
+    "otel_collector_mib": 39.36
+  },
+  "locust": {
+    "version": "2.43.0",
+    "clients": 50,
+    "spawn_rate_per_second": 10,
+    "duration_seconds": 30,
+    "requests": 2937,
+    "failures": 0,
+    "requests_per_second": 99.6361,
+    "p50_ms": 66,
+    "p95_ms": 1400,
+    "p99_ms": 5400
+  },
+  "redis_cache_probe": {
+    "cache_hits": [false, false, true, true],
+    "processing_ms": [98.608, 78.173, 1.703, 2.26]
+  },
+  "incremental_gateway_probe": {
+    "create_ms_including_snapshot": 8139.256,
+    "search_found_created_document": true,
+    "delete_ms_including_snapshot": 7149.6895
+  },
+  "snapshots": [
+    {
+      "shard": 0,
+      "format_version": 2,
+      "source_revision": 33,
+      "checksum": "3f8ed22182957fe4ce4c7d21f4608a890929231817dc786fc99a44f067c5d106"
+    },
+    {
+      "shard": 1,
+      "format_version": 2,
+      "source_revision": 35,
+      "checksum": "7984e41ccae183704b260766988d92fcf6af6b60565ac449470cd4d1202238ec"
+    }
+  ],
+  "checks": {
+    "authenticated_search": "passed",
+    "unauthenticated_request_status": 401,
+    "autocomplete": "passed",
+    "postgres_integration": "passed",
+    "redis_integration": "passed",
+    "metrics_status": 200,
+    "metrics_bytes": 147789
+  }
+}

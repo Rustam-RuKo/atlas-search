@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import os
 import logging
+import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -13,12 +13,11 @@ from time import perf_counter
 from fastapi import FastAPI, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
+from .cache import RedisSearchCache
 from .engine import SearchEngine
 from .models import Document, SearchFilters
-from .cache import RedisSearchCache
 from .snapshots import IndexSnapshotStore, InvalidSnapshotError
 from .storage import JSONDocumentStore, PostgreSQLDocumentStore
-
 
 DEFAULT_DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "documents.json"
 DATA_PATH = Path(os.getenv("ATLAS_SEARCH_DATA", str(DEFAULT_DATA_PATH)))
@@ -54,6 +53,9 @@ class SearchResultSchema(BaseModel):
     document: DocumentSchema
     score: float
     matched_terms: list[str]
+    bm25_score: float = 0.0
+    vector_score: float = 0.0
+    rerank_score: float = 0.0
 
 
 class SearchResponseSchema(BaseModel):
@@ -132,6 +134,7 @@ def search(
     limit: int = Query(default=10, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     match_all: bool = False,
+    mode: str = Query(default="hybrid", pattern="^(bm25|vector|hybrid)$"),
 ) -> SearchResponseSchema:
     engine = get_engine(request)
     filters = SearchFilters(
@@ -153,6 +156,7 @@ def search(
         "limit": limit,
         "offset": offset,
         "match_all": match_all,
+        "mode": mode,
     }
     cache = request.app.state.cache
     cache_hit = False
@@ -170,6 +174,7 @@ def search(
             limit=limit,
             offset=offset,
             match_all=match_all,
+            mode=mode,
         )
         if cache is not None:
             try:
@@ -189,6 +194,9 @@ def search(
                 document=DocumentSchema.model_validate(result.document),
                 score=round(result.score, 6),
                 matched_terms=list(result.matched_terms),
+                bm25_score=round(result.bm25_score, 6),
+                vector_score=round(result.vector_score, 6),
+                rerank_score=round(result.rerank_score, 6),
             )
             for result in results
         ],

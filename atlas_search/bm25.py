@@ -7,7 +7,6 @@ from collections.abc import Iterable, Mapping
 
 from .index import InvertedIndex
 
-
 DEFAULT_FIELD_WEIGHTS: dict[str, float] = {
     "program": 4.0,
     "university": 2.5,

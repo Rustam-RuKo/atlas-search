@@ -1,0 +1,18 @@
+{
+  "dataset": "wikimedia/wikipedia",
+  "snapshot": "20231101",
+  "license": [
+    "CC BY-SA 3.0",
+    "GFDL"
+  ],
+  "languages": [
+    "en",
+    "ru",
+    "uz"
+  ],
+  "requested_per_language": 20000,
+  "documents": 60000,
+  "description_chars": 2000,
+  "output": "wikipedia-60000.jsonl",
+  "sha256": "43444add441e0d1122bfd4ebec432d78415b6f53bedc3f3ce8d712de098184c4"
+}

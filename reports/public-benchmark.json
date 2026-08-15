@@ -1,0 +1,71 @@
+{
+  "environment": {
+    "python": "3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.22631-SP0",
+    "processor": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel"
+  },
+  "corpus": "data\\public\\wikipedia-60000.jsonl",
+  "documents": 60000,
+  "queries": 111,
+  "description_chars": 600,
+  "indexing_seconds": 57.71264739986509,
+  "memory_mb": {
+    "before": 21.6171875,
+    "after_load": 109.52734375,
+    "after_index": 1508.99609375,
+    "index_delta": 1399.46875
+  },
+  "bm25": {
+    "mean_ms": 73.23757150676101,
+    "p50_ms": 72.23420031368732,
+    "p95_ms": 113.65759978070855,
+    "p99_ms": 134.52169997617602
+  },
+  "hybrid": {
+    "mean_ms": 77.97704049153253,
+    "p50_ms": 72.21479993313551,
+    "p95_ms": 120.57569995522499,
+    "p99_ms": 194.02609998360276
+  },
+  "vector": {
+    "mean_ms": 65.84187150467187,
+    "p50_ms": 64.4736997783184,
+    "p95_ms": 99.9429002404213,
+    "p99_ms": 127.79330043122172
+  },
+  "concurrency": [
+    {
+      "clients": 1,
+      "requests": 200,
+      "seconds": 16.649379199836403,
+      "rps": 12.012459900124396
+    },
+    {
+      "clients": 8,
+      "requests": 200,
+      "seconds": 13.861492000054568,
+      "rps": 14.428461236294957
+    },
+    {
+      "clients": 32,
+      "requests": 200,
+      "seconds": 18.354855600278825,
+      "rps": 10.896299287528137
+    }
+  ],
+  "linear": {
+    "mean_ms": 4576.110829971731,
+    "p50_ms": 4468.294600024819,
+    "p95_ms": 5145.704800263047,
+    "p99_ms": 5145.704800263047,
+    "queries": 10
+  },
+  "incremental_upsert": {
+    "mean_ms": 1.3119100034236908,
+    "p50_ms": 1.0584997944533825,
+    "p95_ms": 2.958199940621853,
+    "p99_ms": 3.588299732655287,
+    "documents": 100,
+    "documents_per_second": 762.247408275187
+  }
+}

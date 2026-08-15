@@ -12,8 +12,7 @@ from typing import Any
 
 from .engine import SearchEngine
 
-
-SNAPSHOT_FORMAT_VERSION = 1
+SNAPSHOT_FORMAT_VERSION = 2
 
 
 class InvalidSnapshotError(ValueError):

@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -5,14 +6,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml README.md ./
-COPY atlas_search ./atlas_search
-COPY data ./data
-
-RUN python -m pip install --no-cache-dir ".[api,production]" \
+COPY requirements.txt ./
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m pip install -r requirements.txt \
     && useradd --create-home atlas \
     && mkdir -p /app/snapshots \
     && chown atlas:atlas /app/snapshots
+
+COPY pyproject.toml README.md ./
+COPY atlas_search ./atlas_search
+COPY data ./data
 
 USER atlas
 

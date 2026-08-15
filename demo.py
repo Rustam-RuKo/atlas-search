@@ -5,7 +5,6 @@ from pathlib import Path
 from atlas_search import SearchEngine, SearchFilters
 from atlas_search.storage import JSONDocumentStore
 
-
 DATA_PATH = Path(__file__).parent / "data" / "documents.json"
 
 
