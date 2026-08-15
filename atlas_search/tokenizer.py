@@ -7,7 +7,6 @@ import unicodedata
 from collections.abc import Iterable
 from typing import Protocol
 
-
 _WORD_PATTERN = re.compile(r"[^\W_]+", flags=re.UNICODE)
 
 

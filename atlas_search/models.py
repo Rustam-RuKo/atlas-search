@@ -36,7 +36,7 @@ class Document:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> "Document":
+    def from_dict(cls, value: dict[str, Any]) -> Document:
         return cls(
             id=int(value["id"]),
             university=str(value["university"]),
@@ -86,12 +86,10 @@ class SearchFilters:
                 return False
             if document.tuition_usd > self.max_tuition_usd:
                 return False
-        if (
+        return not (
             self.scholarship_available is not None
             and document.scholarship_available != self.scholarship_available
-        ):
-            return False
-        return True
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,4 +99,6 @@ class SearchResult:
     document: Document
     score: float
     matched_terms: tuple[str, ...]
-
+    bm25_score: float = 0.0
+    vector_score: float = 0.0
+    rerank_score: float = 0.0

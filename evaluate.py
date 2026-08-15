@@ -7,7 +7,6 @@ from atlas_search import SearchEngine
 from atlas_search.metrics import mean, ndcg_at_k, precision_at_k, reciprocal_rank
 from atlas_search.storage import JSONDocumentStore
 
-
 DATA_PATH = Path(__file__).parent / "data" / "documents.json"
 JUDGMENTS_PATH = Path(__file__).parent / "data" / "relevance_judgments.json"
 

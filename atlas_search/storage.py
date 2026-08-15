@@ -9,10 +9,10 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator, Protocol
+from typing import Any, Protocol
 
 from .models import Document
 
@@ -36,7 +36,7 @@ class JSONDocumentStore:
         with self.path.open("r", encoding="utf-8") as file:
             payload = json.load(file)
         if not isinstance(payload, list):
-            raise ValueError("Document store must contain a JSON array")
+            raise TypeError("Document store must contain a JSON array")
         return [Document.from_dict(item) for item in payload]
 
     def save(self, documents: Iterable[Document]) -> None:
@@ -122,6 +122,29 @@ class PostgreSQLDocumentStore:
             )
             return [Document(*row) for row in cursor.fetchall()]
 
+    def load_shard(self, shard_id: int, shard_count: int) -> list[Document]:
+        if shard_count < 1 or not 0 <= shard_id < shard_count:
+            raise ValueError("invalid shard configuration")
+        with self._connection() as connection, connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, university, program, description, city, language, degree, "
+                "tuition_usd, scholarship_available, university_type "
+                "FROM atlas_documents WHERE MOD(id, %s) = %s ORDER BY id",
+                (shard_count, shard_id),
+            )
+            return [Document(*row) for row in cursor.fetchall()]
+
+    def get(self, document_id: int) -> Document | None:
+        with self._connection() as connection, connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, university, program, description, city, language, degree, "
+                "tuition_usd, scholarship_available, university_type "
+                "FROM atlas_documents WHERE id = %s",
+                (document_id,),
+            )
+            row = cursor.fetchone()
+            return Document(*row) if row else None
+
     @staticmethod
     def _bump_revision(cursor: Any) -> int:
         cursor.execute(
@@ -158,6 +181,35 @@ class PostgreSQLDocumentStore:
                 values,
             )
             return self._bump_revision(cursor)
+
+    def bulk_upsert(self, documents: Iterable[Document]) -> tuple[int, int]:
+        source = list(documents)
+        if not source:
+            return 0, self.revision()
+        query = """
+            INSERT INTO atlas_documents (
+                id, university, program, description, city, language, degree,
+                tuition_usd, scholarship_available, university_type
+            ) VALUES (
+                %(id)s, %(university)s, %(program)s, %(description)s, %(city)s,
+                %(language)s, %(degree)s, %(tuition_usd)s,
+                %(scholarship_available)s, %(university_type)s
+            )
+            ON CONFLICT (id) DO UPDATE SET
+                university = EXCLUDED.university,
+                program = EXCLUDED.program,
+                description = EXCLUDED.description,
+                city = EXCLUDED.city,
+                language = EXCLUDED.language,
+                degree = EXCLUDED.degree,
+                tuition_usd = EXCLUDED.tuition_usd,
+                scholarship_available = EXCLUDED.scholarship_available,
+                university_type = EXCLUDED.university_type,
+                updated_at = CURRENT_TIMESTAMP
+        """
+        with self._connection() as connection, connection.cursor() as cursor:
+            cursor.executemany(query, [document.to_dict() for document in source])
+            return len(source), self._bump_revision(cursor)
 
     def delete(self, document_id: int) -> tuple[bool, int]:
         with self._connection() as connection, connection.cursor() as cursor:

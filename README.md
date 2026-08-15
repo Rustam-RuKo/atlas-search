@@ -1,208 +1,209 @@
-# AtlasSearch
+# AtlasSearch Distributed
 
-AtlasSearch is an explainable information-retrieval engine written in Python. It indexes
-university programs, retrieves candidates through an inverted index, and ranks them with
-field-weighted BM25. The important search logic is implemented directly rather than delegated
-to Elasticsearch or another hosted search product.
+AtlasSearch is an explainable multilingual search platform for Kallisto. It combines a
+field-aware inverted index and BM25 with a separately indexed semantic-vector retrieval path,
+then applies a trainable linear reranker. The production topology exposes an authenticated
+FastAPI gateway that fans queries out to independently snapshotted search shards.
 
-> The bundled university records are illustrative demo data. Verify all admissions information
-> against official university sources before using it for real decisions.
+The bundled ten university records are illustrative. Production-scale experiments use a
+reproducible 60,000-document English, Russian, and Uzbek Wikipedia corpus.
 
-## What the project demonstrates
+## Capabilities
 
-- Language-aware analysis for English, Russian, and Uzbek
-- A field-aware inverted index with term frequencies
-- Safe insertion, replacement, and deletion by document ID
-- BM25 relevance ranking with configurable field weights
-- Structured filters for city, language, degree, tuition, scholarship, and university type
-- Trie-based autocomplete
-- BK-tree edit-distance spelling suggestions
+- English, Russian, and Uzbek analysis with Unicode and apostrophe normalization
+- Field-weighted BM25 and sparse semantic-vector retrieval
+- Hybrid candidate fusion and a trainable relevance reranker
+- Trie autocomplete and BK-tree spelling correction
 - PostgreSQL as the authoritative document store
-- Atomic, versioned index snapshots protected by SHA-256 checksums
-- Revision-scoped Redis caching for frequent immutable searches
-- A FastAPI interface with validated inputs
-- Graded relevance judgments with Precision@10, MRR, and NDCG@10
-- Multi-client Locust load tests
-- Automated tests, a linear-scan baseline, and a reproducible performance benchmark
-- Docker packaging and a GitHub Actions test workflow
+- Incremental document upsert/delete without rebuilding the inverted or vector indexes
+- Revisioned, atomic index snapshots protected by SHA-256 checksums
+- Revision-scoped Redis caching and Redis-backed rate limiting
+- Two independently deployed index shards with parallel gateway fan-out
+- External API-key and internal service-key authentication
+- OpenTelemetry traces and metrics, Prometheus scraping, and structured JSON logs
+- Docker Compose, GitHub Actions, relevance evaluation, and concurrent Locust tests
 
-## Search pipeline
-
-```text
-PostgreSQL -> multilingual analyzer -> field-aware inverted index -> snapshot
-                                      |
-query -> analyzer -> candidate IDs -> BM25 -> filters -> Redis -> ranked results
-```
-
-For each text field, the inverted index stores:
+## Architecture
 
 ```text
-term -> document ID -> term frequency
+                         +--------------------+
+client -- API key ------>| FastAPI gateway    |----> Redis cache/rate limit
+                         | parallel fan-out   |
+                         +---------+----------+
+                                   |
+                      +------------+------------+
+                      |                         |
+             +--------v---------+      +--------v---------+
+             | search shard 0   |      | search shard 1   |
+             | BM25 + vectors   |      | BM25 + vectors   |
+             | snapshot v/check |      | snapshot v/check |
+             +--------+---------+      +--------+---------+
+                      |                         |
+                      +------------+------------+
+                                   |
+                             PostgreSQL
+                         authoritative documents
 ```
 
-For example:
+Documents are assigned by `document_id % shard_count`. Searches execute concurrently across
+nodes and are merged deterministically by the gateway. Mutations commit to PostgreSQL first and
+are routed only to the owning shard. A failed node can reconstruct its state from PostgreSQL.
 
-```python
-{
-    "computer": {
-        1: 2,
-        7: 1,
-    }
-}
-```
+## Retrieval modes
 
-## Repository structure
+Every search accepts `mode=bm25`, `mode=vector`, or `mode=hybrid`.
 
-```text
-atlas_search/
-├── __init__.py       Public package interface
-├── api.py            FastAPI application
-├── autocomplete.py   Trie implementation
-├── bm25.py           Field-weighted BM25 ranker
-├── engine.py         Search orchestration
-├── index.py          Inverted index
-├── models.py         Document, filters, and result models
-├── cache.py          Revision-scoped Redis result cache
-├── snapshots.py      Versioned, checksummed index snapshots
-├── spelling.py       BK-tree spelling correction
-├── storage.py        PostgreSQL authority and JSON bootstrap store
-└── tokenizer.py      English, Russian, and Uzbek analysis
+- `bm25` is the basic lexical baseline over field postings.
+- `vector` uses normalized sparse semantic hashes, character features, and shared multilingual
+  concepts through a separately maintained vector postings index.
+- `hybrid` combines normalized lexical and vector features with title coverage and phrase-match
+  features in a trainable linear reranker.
 
-data/documents.json   Illustrative search data
-tests/                Automated test suite
-benchmark.py          Reproducible micro-benchmark
-demo.py               Command-line demonstration
-locustfile.py         Concurrent HTTP workload
-evaluate.py           Relevance-quality evaluation
-```
+The vector interface is dependency-light and deterministic. A neural encoder can replace
+`SemanticHasher` without changing the gateway, shard, or evaluation contracts.
 
 ## Quick start
 
-Python 3.11 or newer is required.
+Python 3.11 or newer and Docker Desktop are required.
 
-### 1. Create a virtual environment
-
-Windows PowerShell:
-
-```powershell
+```bash
 python -m venv .venv
-.venv\Scripts\Activate.ps1
-```
-
-macOS/Linux:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-### 2. Install the project
-
-For the core engine only:
-
-```bash
-python -m pip install -e .
-```
-
-For the API, production services, and development tools:
-
-```bash
-python -m pip install -e ".[api,production,dev]"
-```
-
-### 3. Run the demonstration
-
-```bash
-python demo.py
-```
-
-### 4. Run the tests
-
-The tests use the standard-library `unittest` API, so they work even before pytest is installed:
-
-```bash
+python -m pip install -e ".[api,production,dev,loadtest]"
 python -m unittest discover -s tests -v
-```
-
-If development dependencies are installed, this also works:
-
-```bash
-pytest
-```
-
-### 5. Start the complete service
-
-```bash
 docker compose up --build
 ```
 
-This starts PostgreSQL, Redis, and the API. On the first run only, the bundled JSON data is imported
-into an empty PostgreSQL database. Every later startup reads PostgreSQL; JSON is never used to
-overwrite database changes. Open the interactive documentation at:
+Services:
 
-```text
-http://127.0.0.1:8000/docs
-```
+- Gateway and OpenAPI: `http://localhost:8000/docs`
+- Prometheus: `http://localhost:9090`
+- PostgreSQL and Redis are internal to the Compose network
 
-For a non-Docker API process, provide the service URLs explicitly:
+The local development API key is `local-development-key`. Replace both external and internal
+keys before exposing the stack outside a developer machine.
 
 ```bash
-ATLAS_SEARCH_DATABASE_URL=postgresql://atlas:atlas@localhost:5432/atlas_search \
-ATLAS_SEARCH_REDIS_URL=redis://localhost:6379/0 \
-ATLAS_SEARCH_SNAPSHOT=./data/index-snapshot.json \
-uvicorn atlas_search.api:app --reload
+curl -H "X-API-Key: local-development-key" \
+  "http://localhost:8000/search?q=computer%20science&mode=hybrid"
 ```
 
-## Persistence and consistency
+## Public multilingual corpus
 
-PostgreSQL stores documents and a monotonic collection revision. The index is a derived read model.
-At startup AtlasSearch loads a snapshot only when its source revision matches PostgreSQL and its
-SHA-256 checksum verifies. Otherwise it rebuilds from PostgreSQL and atomically replaces the
-snapshot. Document writes commit to PostgreSQL first, then update the index and snapshot.
+The corpus builder reads the processed `wikimedia/wikipedia` snapshot on Hugging Face, which is
+derived from Wikimedia dumps. Its license is CC BY-SA 3.0 and GFDL. It keeps source URLs and IDs
+for provenance, limits article text deterministically, writes resumable batches, and produces a
+manifest beside the ignored JSONL artifact.
 
-Redis cache keys include the complete normalized request parameters and collection revision. A
-query is cached after its second request by default, for five minutes. A write advances the
-revision, making every previous cache key unreachable without an expensive key scan. Redis errors
-degrade to uncached search rather than making search unavailable.
+```bash
+python scripts/prepare_wikipedia.py \
+  --per-language 20000 \
+  --output data/public/wikipedia-60000.jsonl
+```
 
-## Multilingual analysis
+This produces 20,000 documents each for English, Russian, and Uzbek. Large corpus JSONL files are
+ignored by Git; builders, manifests, commands, and compact measurement reports are versioned.
 
-The default analyzer detects Cyrillic per token and applies a light Russian stemmer. Latin tokens
-use English analysis by default; Uzbek text can use `MultilingualTokenizer(default_language="uzbek")`
-for unambiguous suffix handling. Common Uzbek apostrophe variants are normalized. The analyzers use
-small, deterministic stop-word and suffix rules, keeping the engine dependency-free and transparent.
+To import the corpus into a running PostgreSQL service:
 
-## API examples
+```bash
+python scripts/import_corpus.py data/public/wikipedia-60000.jsonl \
+  --database-url postgresql://atlas:atlas@localhost:5432/atlas_search
+```
+
+## Human relevance judgments
+
+`data/judgments/queries.txt` contains more than 100 English, Russian, and Uzbek query tasks. The
+labeling CLI pools the top ten candidates from BM25, vector, and hybrid retrieval, then records an
+assessor identity plus grades from 0 to 3.
+
+```bash
+python scripts/label_judgments.py \
+  --corpus data/public/wikipedia-60000.jsonl \
+  --queries data/judgments/queries.txt \
+  --output data/judgments/manual.json \
+  --assessor "YOUR_NAME"
+```
+
+The production evaluator refuses fewer than 100 judged queries unless
+`--allow-incomplete` is explicitly used. Every fifth query trains the reranker; the remaining
+queries are held out for BM25, vector, and hybrid Precision@10, MRR, and NDCG@10 comparisons.
+
+For automated pipeline regression only, `scripts/generate_silver_judgments.py` can derive
+title-overlap qrels. These are explicitly tagged as non-human and must not be reported as manual
+relevance judgments.
+
+```bash
+python evaluate_public.py \
+  --corpus data/public/wikipedia-60000.jsonl \
+  --judgments data/judgments/manual.json
+```
+
+## Performance measurement
+
+The public-corpus benchmark records indexing wall time, process working-set memory, p50/p95/p99,
+linear-scan/BM25/vector/hybrid latency, and throughput with 1, 8, and 32 concurrent clients.
+
+```bash
+python benchmark_public.py \
+  --corpus data/public/wikipedia-60000.jsonl \
+  --documents 60000 \
+  --iterations 200
+```
+
+For HTTP-level distributed testing:
+
+```bash
+locust -f locustfile.py --host http://localhost:8000 --headless \
+  --users 50 --spawn-rate 10 --run-time 2m \
+  --csv reports/locust
+```
+
+Do not copy performance or relevance values from another computer. Preserve the report files,
+hardware context, corpus manifest, commit hash, and exact command used.
+
+### Measured local results
+
+The checked-in reports were measured on Windows 11 with an Intel64 Family 6 Model 186 CPU,
+Python 3.13.3, 60,000 Wikipedia documents, and 111 multilingual queries. Descriptions were capped
+at 600 characters for this reproducible run.
+
+| Mode | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: |
+| Linear scan (10 queries) | 4,468.29 ms | 5,145.70 ms | 5,145.70 ms |
+| BM25 | 72.23 ms | 113.66 ms | 134.52 ms |
+| Vector | 64.47 ms | 99.94 ms | 127.79 ms |
+| Hybrid + reranker | 72.21 ms | 120.58 ms | 194.03 ms |
+
+Indexing took 57.71 seconds and added 1,399.47 MiB to the process working set. One hundred
+incremental in-memory upserts averaged 1.31 ms (762.25 documents/second). A 50-client,
+30-second Locust run against two 30,005-document shards produced 99.64 aggregate requests/second
+with zero failures; aggregate p50/p95/p99 were 66/1,400/5,400 ms.
+
+The silver-label held-out evaluation (88 of 111 queries) measured hybrid P@10 0.4807, MRR 0.8024,
+and NDCG@10 0.7613. These are automatic title-overlap labels, not human judgments; use the
+labeling workflow above before making human-relevance claims.
+
+## API
 
 Search:
 
 ```http
-GET /search?q=computer+science&city=Hangzhou&language=English&limit=10
+GET /search?q=software+engineering&mode=hybrid&limit=10
+X-API-Key: local-development-key
 ```
 
-Search with structured constraints:
-
-```http
-GET /search?q=engineering&max_tuition_usd=7000&scholarship_available=true
-```
-
-Autocomplete:
-
-```http
-GET /autocomplete?prefix=comp&limit=5
-```
-
-Add or safely replace a document:
+Incremental upsert:
 
 ```http
 POST /documents
+X-API-Key: local-development-key
 Content-Type: application/json
 
 {
   "id": 11,
   "university": "Example University",
   "program": "Computational Biology",
-  "description": "Algorithms, genetics and biological data analysis.",
+  "description": "Algorithms and biological data analysis.",
   "city": "Tashkent",
   "language": "English",
   "degree": "Bachelor",
@@ -212,80 +213,41 @@ Content-Type: application/json
 }
 ```
 
-## Why field weighting matters
+The gateway returns BM25, vector, and reranker component scores for explainability. Cache keys
+include the complete normalized request and PostgreSQL revision, so writes make old entries
+unreachable without a Redis key scan.
 
-A query term appearing in the program title should usually matter more than the same term appearing
-once in a long description. AtlasSearch combines independent BM25 field scores with these defaults:
-
-| Field | Weight |
-|---|---:|
-| Program | 4.0 |
-| University | 2.5 |
-| Description | 1.0 |
-| City | 0.8 |
-| Language | 0.5 |
-| Degree | 0.5 |
-
-The values are configurable when constructing `SearchEngine`.
-
-## BM25
-
-For query term `q` and document `D`, AtlasSearch uses:
+## Repository structure
 
 ```text
-IDF(q) * tf(q,D) * (k1 + 1)
------------------------------------------------
-tf(q,D) + k1 * (1 - b + b * |D| / average_dl)
+atlas_search/
+  gateway.py          authenticated distributed gateway
+  node_api.py         internal sharded search-node API
+  engine.py           hybrid retrieval orchestration
+  index.py            field-aware inverted index
+  vector.py           semantic hashing vector index
+  reranking.py        trainable linear reranker
+  storage.py          PostgreSQL authority
+  cache.py            revision-scoped Redis cache
+  snapshots.py        atomic versioned snapshots
+  security.py         API keys and rate limiting
+  observability.py    OpenTelemetry and JSON logging
+scripts/
+  prepare_wikipedia.py
+  import_corpus.py
+  label_judgments.py
+benchmark_public.py   latency, throughput, indexing, and memory evidence
+evaluate_public.py    held-out three-mode relevance evaluation
+locustfile.py         concurrent distributed API workload
 ```
 
-The default parameters are `k1=1.5` and `b=0.75`.
+## Consistency and limitations
 
-- Term frequency rewards repeated relevant terms but eventually saturates.
-- Inverse document frequency rewards discriminative terms.
-- Length normalization prevents long descriptions from winning only because they contain more words.
-- Field weights encode the greater importance of titles and university names.
-
-## Benchmarking
-
-Run a reproducible local micro-benchmark:
-
-```bash
-python benchmark.py --documents 10000 --iterations 200
-```
-
-It reports indexing time and mean, p50, p95, and p99 query latency. Performance depends on hardware,
-Python version, data distribution, and query workload, so do not copy numbers from another machine
-into a resume.
-
-The benchmark also runs the deliberately slow linear-scan baseline and reports the measured speedup.
-
-## Relevance evaluation
-
-`data/relevance_judgments.json` contains explicit graded judgments for the sample collection. Run:
-
-```bash
-python evaluate.py
-```
-
-## Concurrent load testing
-
-Install the load-test extra, start the stack, then run multiple simulated clients:
-
-```bash
-python -m pip install -e ".[loadtest]"
-locust -f locustfile.py --host http://localhost:8000 --headless \
-  --users 50 --spawn-rate 10 --run-time 2m
-```
-
-The workload mixes repeated and multilingual searches, structured filters, autocomplete, and
-health checks. Repeated queries exercise the Redis frequency threshold and cache-hit path.
-
-## Honest limitations
-
-- Each API process owns an in-memory index; multi-process rollout needs snapshot/revision coordination
-  or a rebuild notification after writes.
-- The language analyzers use light stemming, not full morphological dictionaries.
-- Mutations rebuild autocomplete and spelling helpers. Batch ingestion should use `engine.rebuild()`.
-- Redis is an optimization and does not provide correctness or durability.
-
-
+- PostgreSQL is authoritative; shard indexes, snapshots, and Redis are derived state.
+- Gateway-to-shard mutation delivery is synchronous. A production multi-region deployment should
+  replace it with a transactional outbox and replayable event stream.
+- Sharding is deterministic but currently has no replica placement or automatic shard rebalancing.
+- The built-in semantic hasher is transparent and fast, but a domain-trained multilingual neural
+  encoder should replace it when Kallisto has enough relevance data.
+- Human judgments cannot be fabricated. The tooling enforces the requested evaluation size, but a
+  named human assessor must complete the labeling task before final relevance claims are valid.

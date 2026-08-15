@@ -6,11 +6,11 @@ from .tokenizer import MultilingualTokenizer, Tokenizer
 
 __all__ = [
     "Document",
+    "MultilingualTokenizer",
     "SearchEngine",
     "SearchFilters",
     "SearchResult",
-    "MultilingualTokenizer",
     "Tokenizer",
 ]
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"

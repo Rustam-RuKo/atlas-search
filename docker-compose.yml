@@ -24,24 +24,92 @@ services:
     volumes:
       - redis-data:/data
 
-  atlas-search:
+  atlas-init:
     build: .
-    ports:
-      - "8000:8000"
+    image: atlas-search:local
+    command: ["python", "-m", "atlas_search.initialize"]
     environment:
       ATLAS_SEARCH_DATA: /app/data/documents.json
       ATLAS_SEARCH_DATABASE_URL: postgresql://atlas:atlas@postgres:5432/atlas_search
-      ATLAS_SEARCH_REDIS_URL: redis://redis:6379/0
-      ATLAS_SEARCH_SNAPSHOT: /app/snapshots/index.json
     depends_on:
       postgres:
         condition: service_healthy
+
+  search-node-0:
+    build: .
+    image: atlas-search:local
+    command: ["uvicorn", "atlas_search.node_api:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      ATLAS_SEARCH_DATABASE_URL: postgresql://atlas:atlas@postgres:5432/atlas_search
+      ATLAS_SEARCH_SNAPSHOT: /app/snapshots/index.json
+      ATLAS_SHARD_ID: "0"
+      ATLAS_SHARD_COUNT: "2"
+      ATLAS_INTERNAL_KEY: local-internal-key
+      ATLAS_RERANK_JUDGMENTS: /app/data/relevance_judgments.json
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    depends_on:
+      atlas-init:
+        condition: service_completed_successfully
+    volumes:
+      - shard-0-snapshots:/app/snapshots
+
+  search-node-1:
+    build: .
+    image: atlas-search:local
+    command: ["uvicorn", "atlas_search.node_api:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      ATLAS_SEARCH_DATABASE_URL: postgresql://atlas:atlas@postgres:5432/atlas_search
+      ATLAS_SEARCH_SNAPSHOT: /app/snapshots/index.json
+      ATLAS_SHARD_ID: "1"
+      ATLAS_SHARD_COUNT: "2"
+      ATLAS_INTERNAL_KEY: local-internal-key
+      ATLAS_RERANK_JUDGMENTS: /app/data/relevance_judgments.json
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    depends_on:
+      atlas-init:
+        condition: service_completed_successfully
+    volumes:
+      - shard-1-snapshots:/app/snapshots
+
+  gateway:
+    build: .
+    image: atlas-search:local
+    command: ["uvicorn", "atlas_search.gateway:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    environment:
+      ATLAS_SEARCH_DATABASE_URL: postgresql://atlas:atlas@postgres:5432/atlas_search
+      ATLAS_SEARCH_REDIS_URL: redis://redis:6379/0
+      ATLAS_SEARCH_NODES: http://search-node-0:8000,http://search-node-1:8000
+      ATLAS_INTERNAL_KEY: local-internal-key
+      ATLAS_API_KEYS: local-development-key
+      ATLAS_RATE_LIMIT: "${ATLAS_RATE_LIMIT:-120}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    depends_on:
+      search-node-0:
+        condition: service_started
+      search-node-1:
+        condition: service_started
       redis:
         condition: service_healthy
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.116.1
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
     volumes:
-      - index-snapshots:/app/snapshots
+      - ./ops/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - gateway
 
 volumes:
   postgres-data:
   redis-data:
-  index-snapshots:
+  shard-0-snapshots:
+  shard-1-snapshots:

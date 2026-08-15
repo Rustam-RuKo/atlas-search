@@ -99,6 +99,20 @@ class SearchEngineTests(unittest.TestCase):
         )
         self.assertEqual([result.document.id for result in results], [20])
 
+    def test_search_modes_expose_component_scores(self) -> None:
+        bm25 = self.engine.search("computer science", mode="bm25")[0]
+        vector = self.engine.search("computer science", mode="vector")[0]
+        hybrid = self.engine.search("computer science", mode="hybrid")[0]
+        self.assertGreater(bm25.bm25_score, 0)
+        self.assertGreater(vector.vector_score, 0)
+        self.assertGreater(hybrid.rerank_score, 0)
+
+    def test_incremental_replacement_updates_helpers(self) -> None:
+        self.engine.add_document(document(1, "Quantum Computing", "Qubits"))
+        self.assertNotIn("Computer Science", self.engine.suggest("computer"))
+        self.assertIn("Quantum Computing", self.engine.suggest("quantum"))
+        self.assertIsNone(self.engine.suggest_query("algoritms"))
+
 
 if __name__ == "__main__":
     unittest.main()

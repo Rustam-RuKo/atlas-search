@@ -6,7 +6,6 @@ from itertools import cycle
 
 from locust import HttpUser, between, task
 
-
 QUERIES = (
     "computer science",
     "software engineering",
@@ -26,12 +25,16 @@ class SearchUser(HttpUser):
 
     def on_start(self) -> None:
         self.queries = cycle(QUERIES)
+        self.client.headers.update({"X-API-Key": "local-development-key"})
 
     @task(12)
     def search(self) -> None:
         query = next(self.queries)
         with self.client.get(
-            "/search", params={"q": query, "limit": 10}, name="/search", catch_response=True
+            "/search",
+            params={"q": query, "limit": 10, "mode": "hybrid"},
+            name="/search",
+            catch_response=True,
         ) as response:
             if response.status_code != 200:
                 response.failure(f"unexpected status {response.status_code}")

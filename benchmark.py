@@ -9,7 +9,6 @@ from time import perf_counter
 from atlas_search import Document, SearchEngine
 from atlas_search.baseline import linear_search
 
-
 TOPICS = (
     "computer science artificial intelligence algorithms software engineering",
     "molecular biology genetics bioinformatics biotechnology chemistry",
@@ -61,7 +60,7 @@ def run(document_count: int, iterations: int) -> None:
     for iteration in range(iterations):
         query = queries[iteration % len(queries)]
         started = perf_counter()
-        engine.search(query, limit=10)
+        engine.search(query, limit=10, mode="bm25")
         latencies_ms.append((perf_counter() - started) * 1_000)
 
         started = perf_counter()

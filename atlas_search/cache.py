@@ -33,7 +33,7 @@ class RedisSearchCache:
         self.namespace = namespace
 
     @classmethod
-    def from_url(cls, url: str, **kwargs: Any) -> "RedisSearchCache":
+    def from_url(cls, url: str, **kwargs: Any) -> RedisSearchCache:
         try:
             import redis
         except ImportError as error:  # pragma: no cover - optional runtime
@@ -55,6 +55,9 @@ class RedisSearchCache:
                 document=Document.from_dict(item["document"]),
                 score=float(item["score"]),
                 matched_terms=tuple(item["matched_terms"]),
+                bm25_score=float(item.get("bm25_score", 0.0)),
+                vector_score=float(item.get("vector_score", 0.0)),
+                rerank_score=float(item.get("rerank_score", 0.0)),
             )
             for item in payload
         ]
@@ -77,6 +80,9 @@ class RedisSearchCache:
                 "document": result.document.to_dict(),
                 "score": result.score,
                 "matched_terms": list(result.matched_terms),
+                "bm25_score": result.bm25_score,
+                "vector_score": result.vector_score,
+                "rerank_score": result.rerank_score,
             }
             for result in results
         ]
